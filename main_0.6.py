@@ -40,7 +40,7 @@ class GestureApplication:
         self.root.title("TFG - Interaccion gestual")
         self.root.geometry("1020x720")
         self.root.resizable(False, False)
-
+        self.tarjeta_anterior = None
         self.camera_manager = CameraManager(
             width=CAMERA_WIDTH,
             height=CAMERA_HEIGHT
@@ -317,15 +317,21 @@ class GestureApplication:
                         CAMERA_HEIGHT
                     )
 
-                    # Seleccionar la tarjeta situada bajo el cursor.
-                    if self.menu.abierta is None:
-                        opcion = self.menu_view.obtener_opcion_cursor(
-                            self.cursor_x,
-                            self.cursor_y
-                        )
+                    # El puntero solo selecciona al entrar en otra tarjeta
+                    # y cuando no se está usando la mano abierta (swipe).
+                    opcion = self.menu_view.obtener_opcion_cursor(
+                        self.cursor_x,
+                        self.cursor_y
+                    )
 
-                        if opcion is not None:
-                            self.menu.seleccionar(opcion)
+                    if (
+                        opcion is not None
+                        and opcion != self.tarjeta_anterior
+                        and current_gesture != "MANO ABIERTA"
+                    ):
+                        self.menu.seleccionar(opcion)
+
+                    self.tarjeta_anterior = opcion
 
                     # ----------------------------------
                     # EJECUTAR EVENTOS
