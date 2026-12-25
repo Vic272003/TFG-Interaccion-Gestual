@@ -10,7 +10,7 @@ from core.cursor_controller import CursorController
 from vision.camera_manager import CameraManager
 from interfaz.video_view import VideoView
 from core.gesture_processor import GestureProcessor
-from interfaz.overlay_view import dibujar_cursor
+from interfaz.overlay_view import dibujar_cursor, dibujar_avisos
 
 from tkinter import ttk
 from core.menu_controller import MenuController
@@ -405,28 +405,7 @@ class GestureApplication:
                 # INFORMACION
                 # ----------------------------------
 
-                cv2.putText(
-                    frame,
-                    f"Clics: {self.click_count}",
-                    (20, CAMERA_HEIGHT - 25),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.7,
-                    (255, 255, 255),
-                    2
-                )
-
-                if self.click_feedback > 0:
-                    cv2.putText(
-                        frame,
-                        "CLIC!",
-                        (CAMERA_WIDTH // 2 - 60, 80),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        1.2,
-                        (0, 255, 255),
-                        3
-                    )
-
-                    self.click_feedback -= 1
+                
 
                 self.menu_view.dibujar(frame, self.menu)
 
@@ -441,29 +420,17 @@ class GestureApplication:
                 )
 
 
-                if self.gesture_processor.swipe_armed:
-                    cv2.putText(
-                        frame,
-                        "SWIPE LISTO",
-                        (CAMERA_WIDTH - 230, 40),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.8,
-                        (0, 255, 0),
-                        2
-                    )
+                dibujar_avisos(
+                    frame,
+                    self.click_count,
+                    self.click_feedback > 0,
+                    self.gesture_processor.swipe_armed,
+                    self.swipe_text if self.swipe_feedback > 0 else ""
+                )
 
-                if self.swipe_feedback > 0:
-                    cv2.putText(
-                        frame,
-                        self.swipe_text,
-                        (CAMERA_WIDTH // 2 - 170, 130),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        1.2,
-                        (0, 255, 255),
-                        3
-                    )
+                self.click_feedback = max(0, self.click_feedback - 1)
+                self.swipe_feedback = max(0, self.swipe_feedback - 1)
 
-                    self.swipe_feedback -= 1
 
                 # ----------------------------------
                 # MOSTRAR EN TKINTER
