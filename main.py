@@ -1,41 +1,33 @@
-
 import cv2
-import mediapipe as mp
 import math
+import time
 import tkinter as tk
 
-from tkinter import ttk, messagebox
-from PIL import Image, ImageTk
+from vision.hand_tracker import HandTracker
+from interfaz.menu_view import MenuView
+from core.cursor_controller import CursorController
+
+from vision.camera_manager import CameraManager
+from interfaz.video_view import VideoView
+from core.gesture_processor import GestureProcessor
+
+from tkinter import ttk
+from core.menu_controller import MenuController
 
 
-# ==================================================
-# CONFIGURACION
-# ==================================================
-
-CAMERA_WIDTH = 960
-CAMERA_HEIGHT = 540
-
-PINCH_THRESHOLD = 0.32
-SMOOTHING = 0.35
-
-MAX_CAMERAS_TO_CHECK = 10
-
-
-# ==================================================
-# MEDIAPIPE
-# ==================================================
-
-mp_hands = mp.solutions.hands
-mp_drawing = mp.solutions.drawing_utils
-
-hands = mp_hands.Hands(
-    static_image_mode=False,
-    max_num_hands=1,
-    model_complexity=1,
-    min_detection_confidence=0.6,
-    min_tracking_confidence=0.6
+from config.settings import (
+    CAMERA_WIDTH,
+    CAMERA_HEIGHT,
+    MAX_CAMERAS_TO_CHECK,
+    SMOOTHING,
+    CURSOR_HISTORY,
+    MENU_Y1,
+    MENU_Y2,
+    MENU_X1,
+    MENU_X2,
+    MENU_GAP,
+    DEFAULT_CAMERA_INDEX
 )
-
 
 # ==================================================
 # APLICACION
@@ -44,21 +36,47 @@ hands = mp_hands.Hands(
 class GestureApplication:
 
     def __init__(self, root):
-
         self.root = root
         self.root.title("TFG - Interaccion gestual")
-        self.root.geometry("1020x680")
+        self.root.geometry("1020x720")
         self.root.resizable(False, False)
+        self.tarjeta_anterior = None
+        self.camera_manager = CameraManager(
+            width=CAMERA_WIDTH,
+            height=CAMERA_HEIGHT
+        )
 
-        self.cap = None
         self.camera_indices = {}
 
+        self.cursor_controller = CursorController(
+            smoothing=SMOOTHING,
+            history_size=CURSOR_HISTORY
+        )
         self.cursor_x = None
         self.cursor_y = None
 
-        self.previous_pinch = False
+        self.menu = MenuController()
+        self.menu_view = MenuView()
+        self.hand_tracker = HandTracker()
+        #self.swipe_detector = SwipeDetector()
+        #self.pinch_detector = PinchDetector()
+        #self.interaction_controller = InteractionController()
+        #self.gesture_recognizer = GestureRecognizer(
+        #    thumb_threshold=THUMB_THRESHOLD
+        #)
+        #self.gesture_stabilizer = GestureStabilizer(
+        #    stable_frames=GESTURE_STABLE_FRAMES
+        #)
+        self.gesture_processor = GestureProcessor()
+
+        self.swipe_text = ""
+        self.swipe_feedback = 0
+
         self.click_count = 0
         self.click_feedback = 0
+
+        
+        # Variables para estabilizar el reconocimiento de gestos.
 
         self.running = True
 
@@ -98,7 +116,6 @@ class GestureApplication:
             state="readonly",
             width=25
         )
-
         self.camera_selector.pack(
             side=tk.LEFT,
             padx=5
@@ -126,6 +143,7 @@ class GestureApplication:
         # Zona de video
         self.video_label = ttk.Label(self.root)
         self.video_label.pack(pady=10)
+        self.video_view = VideoView(self.video_label)
 
         # Informacion del sistema
         self.status_label = ttk.Label(
@@ -133,19 +151,29 @@ class GestureApplication:
             text="Esperando camara...",
             font=("Arial", 11)
         )
-        self.status_label.pack(pady=5)
+        self.status_label.pack(pady=4)
+
+        self.gesture_label = ttk.Label(
+            self.root,
+            text="Gesto: SIN GESTO",
+            font=("Arial", 13, "bold")
+        )
+        self.gesture_label.pack(pady=4)
 
         self.click_label = ttk.Label(
             self.root,
             text="Clics: 0",
             font=("Arial", 12, "bold")
         )
-        self.click_label.pack(pady=5)
+        self.click_label.pack(pady=4)
 
         instructions = ttk.Label(
             self.root,
-            text="Mueve el indice para controlar el cursor. "
-                 "Junta pulgar e indice para hacer clic.",
+            text=(
+                "Mueve el indice para controlar el cursor. "
+                "Junta pulgar e indice para hacer clic. "
+                "Desliza la mano abierta a los lados para hacer swipe."
+            ),
             font=("Arial", 10)
         )
         instructions.pack(pady=8)
@@ -154,93 +182,53 @@ class GestureApplication:
     # DETECCION DE CAMARAS
     # ==================================================
 
-    def open_camera(self, index):
 
-        # Probar primero DirectShow y despues Media Foundation
-        backends = [
-            cv2.CAP_DSHOW,
-            cv2.CAP_MSMF
-        ]
-
-        for backend in backends:
-
-            camera = cv2.VideoCapture(index, backend)
-
-            if camera.isOpened():
-
-                camera.set(
-                    cv2.CAP_PROP_FRAME_WIDTH,
-                    CAMERA_WIDTH
-                )
-
-                camera.set(
-                    cv2.CAP_PROP_FRAME_HEIGHT,
-                    CAMERA_HEIGHT
-                )
-
-                # Comprobar que realmente entrega imagen
-                for _ in range(3):
-
-                    success, frame = camera.read()
-
-                    if success and frame is not None:
-                        return camera
-
-                camera.release()
-
-            else:
-                camera.release()
-
-        return None
-
+    
     def refresh_cameras(self):
 
         self.status_label.config(
             text="Buscando camaras disponibles..."
         )
 
+        self.camera_manager.release()
+
         self.camera_selector.set("")
         self.camera_selector["values"] = []
 
-        self.camera_indices.clear()
+        self.camera_indices = self.camera_manager.find_cameras(
+            MAX_CAMERAS_TO_CHECK
+        )
 
-        available_cameras = []
-
-        for index in range(MAX_CAMERAS_TO_CHECK):
-
-            camera = self.open_camera(index)
-
-            if camera is not None:
-
-                camera.release()
-
-                name = f"Camara {index}"
-
-                self.camera_indices[name] = index
-                available_cameras.append(name)
+        available_cameras = list(self.camera_indices.keys())
 
         self.camera_selector["values"] = available_cameras
 
         if available_cameras:
 
-            self.camera_selector.current(0)
+            indices = list(self.camera_indices.values())
+            posicion = (indices.index(DEFAULT_CAMERA_INDEX)
+                        if DEFAULT_CAMERA_INDEX in indices else 0)
+            self.camera_selector.current(posicion)
             self.change_camera()
 
             self.status_label.config(
-                text=f"Se han encontrado "
-                     f"{len(available_cameras)} camaras."
+                text=(
+                    "Se han encontrado "
+                    f"{len(available_cameras)} camaras."
+                )
             )
 
         else:
-
             self.status_label.config(
                 text="No se han encontrado camaras."
             )
+
 
     # ==================================================
     # CAMBIAR CAMARA
     # ==================================================
 
+    
     def change_camera(self, event=None):
 
         selected = self.camera_selector.get()
@@ -250,28 +238,29 @@ class GestureApplication:
 
         index = self.camera_indices[selected]
 
-        if self.cap is not None:
-            self.cap.release()
-            self.cap = None
+        opened = self.camera_manager.select_camera(index)
 
-        self.cap = self.open_camera(index)
-
+        self.cursor_controller.reset()
+        self.gesture_processor.reset()
         self.cursor_x = None
         self.cursor_y = None
-        self.previous_pinch = False
 
-        if self.cap is None:
-
+        if not opened:
             self.status_label.config(
                 text=f"No se pudo abrir la camara {index}."
             )
-
         else:
-
             self.status_label.config(
                 text=f"Utilizando {selected}"
             )
 
+
+    # ==================================================
+    # RECONOCIMIENTO DE GESTOS
+    # ==================================================
+
+
+    
     # ==================================================
     # PROCESAMIENTO DE VIDEO
     # ==================================================
@@ -281,9 +270,8 @@ class GestureApplication:
         if not self.running:
             return
 
-        if self.cap is not None:
-
-            success, frame = self.cap.read()
+        if self.camera_manager.is_open():
+            success, frame = self.camera_manager.read()
 
             if success:
 
@@ -294,88 +282,76 @@ class GestureApplication:
                     (CAMERA_WIDTH, CAMERA_HEIGHT)
                 )
 
-                rgb_frame = cv2.cvtColor(
-                    frame,
-                    cv2.COLOR_BGR2RGB
-                )
-
-                results = hands.process(rgb_frame)
+                results = self.hand_tracker.detect(frame)
 
                 if results.multi_hand_landmarks:
 
                     hand = results.multi_hand_landmarks[0]
 
-                    mp_drawing.draw_landmarks(
+                    self.hand_tracker.draw_landmarks(
                         frame,
-                        hand,
-                        mp_hands.HAND_CONNECTIONS
+                        hand
                     )
 
                     landmarks = hand.landmark
 
-                    wrist = landmarks[0]
-                    thumb_tip = landmarks[4]
+                    
                     index_tip = landmarks[8]
-                    middle_mcp = landmarks[9]
+
+                    # ----------------------------------
+                    # PROCESAMIENTO DE GESTOS
+                    # ----------------------------------
+
+                    is_pinching, current_gesture, events = (
+                        self.gesture_processor.process(landmarks)
+                    )
 
                     # ----------------------------------
                     # MOVIMIENTO DEL CURSOR
                     # ----------------------------------
 
-                    target_x = int(
-                        index_tip.x * CAMERA_WIDTH
+                    self.cursor_x, self.cursor_y = self.cursor_controller.update(
+                        index_tip,
+                        is_pinching,
+                        CAMERA_WIDTH,
+                        CAMERA_HEIGHT
                     )
 
-                    target_y = int(
-                        index_tip.y * CAMERA_HEIGHT
+                    # El puntero solo selecciona al entrar en otra tarjeta
+                    # y cuando no se está usando la mano abierta (swipe).
+                    opcion = self.menu_view.obtener_opcion_cursor(
+                        self.cursor_x,
+                        self.cursor_y
                     )
 
-                    if self.cursor_x is None:
+                    if (
+                        opcion is not None
+                        and opcion != self.tarjeta_anterior
+                        and current_gesture != "MANO ABIERTA"
+                    ):
+                        self.menu.seleccionar(opcion)
 
-                        self.cursor_x = target_x
-                        self.cursor_y = target_y
-
-                    else:
-
-                        self.cursor_x = int(
-                            self.cursor_x * (1 - SMOOTHING)
-                            + target_x * SMOOTHING
-                        )
-
-                        self.cursor_y = int(
-                            self.cursor_y * (1 - SMOOTHING)
-                            + target_y * SMOOTHING
-                        )
+                    self.tarjeta_anterior = opcion
 
                     # ----------------------------------
-                    # DETECCION DE PINZA
+                    # EJECUTAR EVENTOS
                     # ----------------------------------
 
-                    pinch_distance = math.dist(
-                        (thumb_tip.x, thumb_tip.y),
-                        (index_tip.x, index_tip.y)
-                    )
+                    for event in events:
 
-                    palm_size = math.dist(
-                        (wrist.x, wrist.y),
-                        (middle_mcp.x, middle_mcp.y)
-                    )
+                        if event == "CLIC":
+                            self.cursor_x, self.cursor_y = (
+                                self.cursor_controller.recover_before_click()
+                            )
 
-                    normalized_distance = (
-                        pinch_distance / palm_size
-                        if palm_size > 0 else 999
-                    )
+                            self.click_count += 1
+                            self.click_feedback = 15
 
-                    is_pinching = (
-                        normalized_distance < PINCH_THRESHOLD
-                    )
+                        elif event == "SWIPE_IZQUIERDA" or event == "SWIPE_DERECHA":
+                            self.swipe_text = event.replace("_", " ")
+                            self.swipe_feedback = 25
 
-                    if is_pinching and not self.previous_pinch:
-
-                        self.click_count += 1
-                        self.click_feedback = 15
-
-                    self.previous_pinch = is_pinching
+                        self.menu.ejecutar(event)
 
                     # ----------------------------------
                     # DIBUJAR CURSOR
@@ -402,24 +378,40 @@ class GestureApplication:
                         2
                     )
 
-                    gesture_text = (
-                        "PINZA DETECTADA" if is_pinching
-                        else "SEGUIMIENTO ACTIVO"
+                    # ----------------------------------
+                    # MOSTRAR GESTO RECONOCIDO
+                    # ----------------------------------
+
+                    gesture_colors = {
+                        "PINZA": (0, 0, 255),
+                        "MANO ABIERTA": (0, 255, 0),
+                        "PUÑO CERRADO": (255, 150, 0),
+                        "SEGUIMIENTO": (255, 255, 255),
+                        "SIN GESTO": (0, 0, 255)
+                    }
+
+                    gesture_color = gesture_colors.get(
+                        self.gesture_processor.current_gesture,
+                        (255, 255, 255)
                     )
 
                     cv2.putText(
                         frame,
-                        gesture_text,
+                        self.gesture_processor.current_gesture.replace("Ñ", "N"),
                         (20, 40),
                         cv2.FONT_HERSHEY_SIMPLEX,
-                        0.8,
-                        cursor_color,
-                        2
+                        0.9,
+                        gesture_color,
+                        2,
+                        
                     )
 
                 else:
+                    self.gesture_processor.reset()
+                    self.cursor_controller.clear_history()
 
-                    self.previous_pinch = False
+                    self.cursor_x = None
+                    self.cursor_y = None
 
                     cv2.putText(
                         frame,
@@ -446,7 +438,6 @@ class GestureApplication:
                 )
 
                 if self.click_feedback > 0:
-
                     cv2.putText(
                         frame,
                         "CLIC!",
@@ -459,21 +450,67 @@ class GestureApplication:
 
                     self.click_feedback -= 1
 
+                self.menu_view.dibujar(frame, self.menu)
+
+                # Volver a dibujar el cursor para que quede por encima
+                # de las tarjetas del menu.
+                if self.cursor_x is not None:
+                    cursor_color = (
+                        (0, 0, 255) if self.gesture_processor.previous_pinch
+                        else (0, 255, 0)
+                    )
+
+                    cv2.circle(
+                        frame,
+                        (self.cursor_x, self.cursor_y),
+                        15,
+                        cursor_color,
+                        -1
+                    )
+
+                    cv2.circle(
+                        frame,
+                        (self.cursor_x, self.cursor_y),
+                        22,
+                        (255, 255, 255),
+                        2
+                    )
+
+                if self.gesture_processor.swipe_armed:
+                    cv2.putText(
+                        frame,
+                        "SWIPE LISTO",
+                        (CAMERA_WIDTH - 230, 40),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.8,
+                        (0, 255, 0),
+                        2
+                    )
+
+                if self.swipe_feedback > 0:
+                    cv2.putText(
+                        frame,
+                        self.swipe_text,
+                        (CAMERA_WIDTH // 2 - 170, 130),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        1.2,
+                        (0, 255, 255),
+                        3
+                    )
+
+                    self.swipe_feedback -= 1
+
                 # ----------------------------------
                 # MOSTRAR EN TKINTER
                 # ----------------------------------
 
-                image = Image.fromarray(
-                    cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                self.video_view.show(frame)
+
+                self.gesture_label.config(
+                    text=f"Gesto: {self.gesture_processor.current_gesture}"
                 )
 
-                photo = ImageTk.PhotoImage(image=image)
-
-                self.video_label.config(image=photo)
-                self.video_label.image = photo
-
             else:
-
                 self.status_label.config(
                     text="Error leyendo imagen de la camara."
                 )
@@ -482,7 +519,7 @@ class GestureApplication:
             text=f"Clics: {self.click_count}"
         )
 
-        # Programar siguiente fotograma
+        # Programar siguiente fotograma.
         self.root.after(15, self.update_frame)
 
     # ==================================================
@@ -496,12 +533,9 @@ class GestureApplication:
 
         self.running = False
 
-        if self.cap is not None:
-            self.cap.release()
-            self.cap = None
+        self.camera_manager.release()
 
-        hands.close()
-
+        self.hand_tracker.close()
         self.root.destroy()
 
 
