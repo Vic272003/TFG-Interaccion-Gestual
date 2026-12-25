@@ -10,6 +10,7 @@ from core.cursor_controller import CursorController
 from vision.camera_manager import CameraManager
 from interfaz.video_view import VideoView
 from core.gesture_processor import GestureProcessor
+from interfaz.overlay_view import dibujar_cursor
 
 from tkinter import ttk
 from core.menu_controller import MenuController
@@ -353,30 +354,7 @@ class GestureApplication:
 
                         self.menu.ejecutar(event)
 
-                    # ----------------------------------
-                    # DIBUJAR CURSOR
-                    # ----------------------------------
-
-                    cursor_color = (
-                        (0, 0, 255) if is_pinching
-                        else (0, 255, 0)
-                    )
-
-                    cv2.circle(
-                        frame,
-                        (self.cursor_x, self.cursor_y),
-                        15,
-                        cursor_color,
-                        -1
-                    )
-
-                    cv2.circle(
-                        frame,
-                        (self.cursor_x, self.cursor_y),
-                        22,
-                        (255, 255, 255),
-                        2
-                    )
+                    
 
                     # ----------------------------------
                     # MOSTRAR GESTO RECONOCIDO
@@ -455,26 +433,13 @@ class GestureApplication:
                 # Volver a dibujar el cursor para que quede por encima
                 # de las tarjetas del menu.
                 if self.cursor_x is not None:
-                    cursor_color = (
-                        (0, 0, 255) if self.gesture_processor.previous_pinch
-                        else (0, 255, 0)
-                    )
+                    dibujar_cursor(
+                    frame,
+                    self.cursor_x,
+                    self.cursor_y,
+                    self.gesture_processor.previous_pinch
+                )
 
-                    cv2.circle(
-                        frame,
-                        (self.cursor_x, self.cursor_y),
-                        15,
-                        cursor_color,
-                        -1
-                    )
-
-                    cv2.circle(
-                        frame,
-                        (self.cursor_x, self.cursor_y),
-                        22,
-                        (255, 255, 255),
-                        2
-                    )
 
                 if self.gesture_processor.swipe_armed:
                     cv2.putText(
