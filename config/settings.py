@@ -4,8 +4,10 @@
 # ==================================================
 
 # Camara
-CAMERA_WIDTH = 960
-CAMERA_HEIGHT = 540
+CAMERA_WIDTH = 640
+CAMERA_HEIGHT = 480
+CAPTURE_WIDTH = 720      # tamaño de trabajo, 4:3 como la captura
+CAPTURE_HEIGHT = 540
 MAX_CAMERAS_TO_CHECK = 10
 DEFAULT_CAMERA_INDEX = 1
 
@@ -31,5 +33,5 @@ SWIPE_LOST_FRAMES = 6
 MENU_Y1 = 190
 MENU_Y2 = 370
 MENU_X1 = 30
-MENU_X2 = 930
+MENU_X2 = CAMERA_WIDTH - MENU_X1
 MENU_GAP = 12

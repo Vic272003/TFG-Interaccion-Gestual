@@ -10,7 +10,7 @@ from core.cursor_controller import CursorController
 from vision.camera_manager import CameraManager
 from interfaz.video_view import VideoView
 from core.gesture_processor import GestureProcessor
-from interfaz.overlay_view import dibujar_cursor, dibujar_avisos
+from interfaz.overlay_view import dibujar_cursor, dibujar_avisos, texto
 
 from tkinter import ttk
 from core.menu_controller import MenuController
@@ -27,7 +27,9 @@ from config.settings import (
     MENU_X1,
     MENU_X2,
     MENU_GAP,
-    DEFAULT_CAMERA_INDEX
+    DEFAULT_CAMERA_INDEX,
+    CAPTURE_WIDTH,
+    CAPTURE_HEIGHT
 )
 
 # ==================================================
@@ -43,8 +45,8 @@ class GestureApplication:
         self.root.resizable(False, False)
         self.tarjeta_anterior = None
         self.camera_manager = CameraManager(
-            width=CAMERA_WIDTH,
-            height=CAMERA_HEIGHT
+            width=CAPTURE_WIDTH,
+            height=CAPTURE_HEIGHT
         )
 
         self.camera_indices = {}
@@ -59,15 +61,7 @@ class GestureApplication:
         self.menu = MenuController()
         self.menu_view = MenuView()
         self.hand_tracker = HandTracker()
-        #self.swipe_detector = SwipeDetector()
-        #self.pinch_detector = PinchDetector()
-        #self.interaction_controller = InteractionController()
-        #self.gesture_recognizer = GestureRecognizer(
-        #    thumb_threshold=THUMB_THRESHOLD
-        #)
-        #self.gesture_stabilizer = GestureStabilizer(
-        #    stable_frames=GESTURE_STABLE_FRAMES
-        #)
+        
         self.gesture_processor = GestureProcessor()
 
         self.swipe_text = ""
@@ -76,6 +70,8 @@ class GestureApplication:
         self.click_count = 0
         self.click_feedback = 0
 
+        self.tiempo_anterior = None
+        self.fps = 0.0
         
         # Variables para estabilizar el reconocimiento de gestos.
 
@@ -275,7 +271,12 @@ class GestureApplication:
             success, frame = self.camera_manager.read()
 
             if success:
-
+                ahora = time.perf_counter()
+                if self.tiempo_anterior is not None:
+                    actual = 1 / (ahora - self.tiempo_anterior)
+                    # Media suavizada para que el número no baile
+                    self.fps = actual if self.fps == 0 else 0.9 * self.fps + 0.1 * actual
+                self.tiempo_anterior = ahora
                 frame = cv2.flip(frame, 1)
 
                 frame = cv2.resize(
@@ -431,7 +432,7 @@ class GestureApplication:
                 self.click_feedback = max(0, self.click_feedback - 1)
                 self.swipe_feedback = max(0, self.swipe_feedback - 1)
 
-
+                texto(frame, f"FPS: {self.fps:.1f}", (CAMERA_WIDTH - 170, CAMERA_HEIGHT - 25),0.7, (255, 255, 255))
                 # ----------------------------------
                 # MOSTRAR EN TKINTER
                 # ----------------------------------
