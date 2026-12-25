@@ -25,7 +25,8 @@ from config.settings import (
     MENU_Y2,
     MENU_X1,
     MENU_X2,
-    MENU_GAP
+    MENU_GAP,
+    DEFAULT_CAMERA_INDEX
 )
 
 # ==================================================
@@ -204,7 +205,10 @@ class GestureApplication:
 
         if available_cameras:
 
-            self.camera_selector.current(1) ## CAMBIAR MÁS ADELANTE
+            indices = list(self.camera_indices.values())
+            posicion = (indices.index(DEFAULT_CAMERA_INDEX)
+                        if DEFAULT_CAMERA_INDEX in indices else 0)
+            self.camera_selector.current(posicion)
             self.change_camera()
 
             self.status_label.config(
@@ -387,12 +391,13 @@ class GestureApplication:
 
                     cv2.putText(
                         frame,
-                        self.gesture_processor.current_gesture,
+                        self.gesture_processor.current_gesture.replace("Ñ", "N"),
                         (20, 40),
                         cv2.FONT_HERSHEY_SIMPLEX,
                         0.9,
                         gesture_color,
-                        2
+                        2,
+                        
                     )
 
                 else:

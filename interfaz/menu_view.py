@@ -75,7 +75,7 @@ class MenuView:
 
             cv2.putText(
                 frame,
-                "PUÑO CERRADO PARA VOLVER",
+                "CIERRA EL PUNO PARA VOLVER",
                 (MENU_X1 + 25, MENU_Y1 + 135),
                 cv2.FONT_HERSHEY_SIMPLEX,
                 0.7,
