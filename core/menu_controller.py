@@ -13,12 +13,19 @@ class MenuController:
     def __init__(self):
         self.indice = 0
         self.abierta = None
+        self.visible = False
 
     def seleccionar(self, indice):
-        if self.abierta is None and 0 <= indice < len(self.OPCIONES):
+        if self.visible and self.abierta is None and 0 <= indice < len(self.OPCIONES):
             self.indice = indice
 
     def ejecutar(self, evento):
+        if evento == "MENU":
+            self.visible = not self.visible
+            return
+
+        if not self.visible:
+            return
 
         if self.abierta is not None:
             if evento == "VOLVER":

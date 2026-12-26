@@ -66,4 +66,7 @@ class GestureRecognizer:
         ):
             return "PUÑO CERRADO"
 
+        if finger_states == [True, True, False, False]:
+            return "DOS DEDOS"
+    
         return "SEGUIMIENTO"

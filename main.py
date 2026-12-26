@@ -408,17 +408,12 @@ class GestureApplication:
 
                 
 
-                self.menu_view.dibujar(frame, self.menu)
+                if self.menu.visible:
+                    self.menu_view.dibujar(frame, self.menu)
 
-                # Volver a dibujar el cursor para que quede por encima
-                # de las tarjetas del menu.
-                if self.cursor_x is not None:
-                    dibujar_cursor(
-                    frame,
-                    self.cursor_x,
-                    self.cursor_y,
-                    self.gesture_processor.previous_pinch
-                )
+                    if self.cursor_x is not None:
+                        dibujar_cursor(frame, self.cursor_x, self.cursor_y,
+                                    self.gesture_processor.previous_pinch)
 
 
                 dibujar_avisos(
