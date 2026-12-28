@@ -10,7 +10,7 @@ from core.cursor_controller import CursorController
 from vision.camera_manager import CameraManager
 from interfaz.video_view import VideoView
 from core.gesture_processor import GestureProcessor
-from interfaz.overlay_view import dibujar_cursor, dibujar_avisos, texto
+from interfaz.overlay_view import dibujar_cursor, dibujar_avisos, texto, dibujar_reloj
 
 from tkinter import ttk
 from core.menu_controller import MenuController
@@ -454,7 +454,7 @@ class GestureApplication:
                 # ----------------------------------
                 # MOSTRAR EN TKINTER
                 # ----------------------------------
-
+                dibujar_reloj(frame)
                 self.video_view.show(frame)
 
                 self.gesture_label.config(
