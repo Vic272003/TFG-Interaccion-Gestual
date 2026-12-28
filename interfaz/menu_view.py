@@ -96,15 +96,17 @@ class MenuView:
                                 radius=24, fill=FONDO, outline=color, width=3)
             icono(d, menu.abierta, x, MENU_Y1 + 40, color)
             d.text((x, MENU_Y1 + 95), NOMBRES.get(menu.abierta, menu.abierta),
-                   font=GRANDE, fill=blanco, anchor="mm")
+                font=GRANDE, fill=blanco, anchor="mm")
 
             if menu.abierta == "Luces" and hasattr(menu, "luces"):
                 estado = "Encendidas" if menu.luces else "Apagadas"
                 d.text((x, MENU_Y1 + 130), estado,
-                       font=MEDIA, fill=color, anchor="mm")
-
+                    font=MEDIA, fill=color, anchor="mm")
+            if menu.abierta == "Tiempo":
+                d.text((x, MENU_Y1 + 130), getattr(menu, "tiempo", ""),
+                    font=MEDIA, fill=color, anchor="mm")
             d.text((x, MENU_Y2 - 20), "Cierra el puño para volver",
-                   font=PEQUENA, fill=blanco, anchor="mm")
+                font=PEQUENA, fill=blanco, anchor="mm")
         else:
             ancho = (MENU_X2 - MENU_X1 - MENU_GAP * 3) / 4
 

@@ -11,6 +11,7 @@ from vision.camera_manager import CameraManager
 from interfaz.video_view import VideoView
 from core.gesture_processor import GestureProcessor
 from interfaz.overlay_view import dibujar_cursor, dibujar_avisos, texto, dibujar_reloj
+from core.weather_service import WeatherService
 
 from tkinter import ttk
 from core.menu_controller import MenuController
@@ -60,6 +61,7 @@ class GestureApplication:
         self.cursor_y = None
 
         self.menu = MenuController()
+        self.weather = WeatherService()
         self.menu_view = MenuView()
         self.hand_tracker = HandTracker()
         
@@ -430,6 +432,7 @@ class GestureApplication:
                 
 
                 if self.menu.visible:
+                    self.menu.tiempo = self.weather.texto
                     self.menu_view.dibujar(frame, self.menu)
 
                     if self.cursor_x is not None:
