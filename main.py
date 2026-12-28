@@ -176,6 +176,24 @@ class GestureApplication:
         )
         instructions.pack(pady=8)
 
+        if not MODO_DEPURACION:
+            self.modo_espejo()
+
+    def modo_espejo(self):
+        # Ocultar todo menos el vídeo (los widgets siguen existiendo)
+        for widget in self.root.pack_slaves():
+            if widget is not self.video_label:
+                widget.pack_forget()
+
+        self.root.configure(bg="black")
+        self.video_label.configure(background="black", anchor="center")
+        self.video_label.pack_configure(expand=True, fill="both", pady=0)
+
+        self.root.resizable(True, True)
+        self.root.attributes("-fullscreen", True)
+        self.root.bind("<Escape>", lambda e: self.close_application())
+        self.video_view.ampliar = True
+
     # ==================================================
     # DETECCION DE CAMARAS
     # ==================================================
