@@ -29,7 +29,8 @@ from config.settings import (
     MENU_GAP,
     DEFAULT_CAMERA_INDEX,
     CAPTURE_WIDTH,
-    CAPTURE_HEIGHT
+    CAPTURE_HEIGHT,
+    MODO_DEPURACION
 )
 
 # ==================================================
@@ -290,10 +291,11 @@ class GestureApplication:
 
                     hand = results.multi_hand_landmarks[0]
 
-                    self.hand_tracker.draw_landmarks(
-                        frame,
-                        hand
-                    )
+                    if MODO_DEPURACION:
+                        self.hand_tracker.draw_landmarks(
+                            frame,
+                            hand
+                        )
 
                     landmarks = hand.landmark
 
@@ -374,16 +376,16 @@ class GestureApplication:
                         (255, 255, 255)
                     )
 
-                    cv2.putText(
-                        frame,
-                        self.gesture_processor.current_gesture.replace("Ñ", "N"),
-                        (20, 40),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.9,
-                        gesture_color,
-                        2,
-                        
-                    )
+                    if MODO_DEPURACION:
+                        cv2.putText(
+                            frame,
+                            self.gesture_processor.current_gesture.replace("Ñ", "N"),
+                            (20, 40),
+                            cv2.FONT_HERSHEY_SIMPLEX,
+                            0.9,
+                            gesture_color,
+                            2
+                        )
 
                 else:
                     self.gesture_processor.reset()
@@ -392,15 +394,16 @@ class GestureApplication:
                     self.cursor_x = None
                     self.cursor_y = None
 
-                    cv2.putText(
-                        frame,
-                        "NO SE DETECTA NINGUNA MANO",
-                        (20, 40),
-                        cv2.FONT_HERSHEY_SIMPLEX,
-                        0.7,
-                        (0, 0, 255),
-                        2
-                    )
+                    if MODO_DEPURACION:
+                        cv2.putText(
+                            frame,
+                            "NO SE DETECTA NINGUNA MANO",
+                            (20, 40),
+                            cv2.FONT_HERSHEY_SIMPLEX,
+                            0.7,
+                            (0, 0, 255),
+                            2
+                        )
 
                 # ----------------------------------
                 # INFORMACION
@@ -416,18 +419,20 @@ class GestureApplication:
                                     self.gesture_processor.previous_pinch)
 
 
-                dibujar_avisos(
-                    frame,
-                    self.click_count,
-                    self.click_feedback > 0,
-                    self.gesture_processor.swipe_armed,
-                    self.swipe_text if self.swipe_feedback > 0 else ""
-                )
+                if MODO_DEPURACION:
+                    dibujar_avisos(
+                        frame,
+                        self.click_count,
+                        self.click_feedback > 0,
+                        self.gesture_processor.swipe_armed,
+                        self.swipe_text if self.swipe_feedback > 0 else ""
+                    )
 
                 self.click_feedback = max(0, self.click_feedback - 1)
                 self.swipe_feedback = max(0, self.swipe_feedback - 1)
 
-                texto(frame, f"FPS: {self.fps:.1f}", (CAMERA_WIDTH - 170, CAMERA_HEIGHT - 25),0.7, (255, 255, 255))
+                if MODO_DEPURACION:
+                    texto(frame, f"FPS: {self.fps:.1f}", (CAMERA_WIDTH - 170, CAMERA_HEIGHT - 25), 0.7, (255, 255, 255))
                 # ----------------------------------
                 # MOSTRAR EN TKINTER
                 # ----------------------------------

@@ -38,3 +38,5 @@ MENU_GAP = 12
 
 # Segundos con dos dedos para mostrar u ocultar el menu
 MENU_HOLD_TIME = 1.0
+
+MODO_DEPURACION = False   # True: puntos, gesto, FPS y avisos
